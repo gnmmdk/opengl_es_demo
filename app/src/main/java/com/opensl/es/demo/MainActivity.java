@@ -260,6 +260,7 @@ public class MainActivity extends AppCompatActivity implements DiscView.IPlayInf
 
     private void complete(boolean isOver) {
         if (isOver) {
+
             mDisc.stop();
         } else {
             mDisc.next();
