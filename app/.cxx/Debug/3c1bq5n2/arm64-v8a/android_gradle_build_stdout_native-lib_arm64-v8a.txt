@@ -1,0 +1,9 @@
+ninja: Entering directory `/Users/kangjj/study_ws/opengl_es_demo/app/.cxx/Debug/3c1bq5n2/arm64-v8a'
+[1/2] Building CXX object CMakeFiles/native-lib.dir/MNAudio.cpp.o
+clang++: warning: argument unused during compilation: '-L/Users/kangjj/study_ws/opengl_es_demo/app/src/main/cpp/libs/arm64-v8a' [-Wunused-command-line-argument]
+/Users/kangjj/study_ws/opengl_es_demo/app/src/main/cpp/MNAudio.cpp:157:21: warning: implicit conversion of NULL constant to 'int' [-Wnull-conversion]
+                    NULL,
+                    ^~~~
+                    0
+1 warning generated.
+[2/2] Linking CXX shared library /Users/kangjj/study_ws/opengl_es_demo/app/build/intermediates/cxx/Debug/3c1bq5n2/obj/arm64-v8a/libnative-lib.so
