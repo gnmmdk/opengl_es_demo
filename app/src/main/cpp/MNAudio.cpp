@@ -11,12 +11,20 @@ MNAudio::MNAudio(MNPlaystatus *playstatus, int sample_rate, MNCallJava *callJava
     //采样频率 通道数 采样位数
     buffer = static_cast<uint8_t *>(av_malloc(sample_rate * 2 * 2));
     queue = new MNQueue(playstatus);
+
+    sampleBuffer = static_cast<SAMPLETYPE *>(malloc(sample_rate * 2 * 2));
+    soundTouch = new SoundTouch();
+    soundTouch->setSampleRate(sample_rate);
+    soundTouch->setChannels(2);
+    soundTouch->setTempo(speed);
+    soundTouch->setPitch(pitch);
 }
 
 void pcmBufferCallBack(SLAndroidSimpleBufferQueueItf bf, void *context) {
     MNAudio *mnAudio = (MNAudio *)context;
     if(mnAudio!=NULL){
-        int buffersize = mnAudio->resampleAudio();
+//        int buffersize = mnAudio->resampleAudio();todo 1
+        int buffersize = mnAudio->getSoundTouchData();
         if(buffersize>0){
             mnAudio->clock+=buffersize/((double)(mnAudio->sample_rate * 2 *2));
             if(mnAudio->clock-mnAudio->last_time>=0.1){
@@ -24,7 +32,10 @@ void pcmBufferCallBack(SLAndroidSimpleBufferQueueItf bf, void *context) {
                 mnAudio->callJava->onCallTimeInfo(CHILD_THREAD,mnAudio->clock,mnAudio->duration);
             }
             //数据入队播放
-            (*mnAudio->pcmBufferQueue)->Enqueue(mnAudio->pcmBufferQueue,mnAudio->buffer,buffersize);
+            //todo modify
+//            (*mnAudio->pcmBufferQueue)->Enqueue(mnAudio->pcmBufferQueue,mnAudio->buffer,buffersize);
+
+            (*mnAudio->pcmBufferQueue)->Enqueue(mnAudio->pcmBufferQueue,mnAudio->sampleBuffer,buffersize*2*2);
         }
     }
 }
@@ -126,7 +137,7 @@ Buffer2: [正在播放的音频数据]
     LOGE("-------->initOpenSLES 6 ");
 }
 
-int MNAudio::resampleAudio() {
+int MNAudio::resampleAudio(void **pcmbuf) {
     while (playstatus != NULL && !playstatus->exit){
         avPacket = av_packet_alloc();
         if(queue->getAvpacket(avPacket)!=0){
@@ -170,7 +181,8 @@ int MNAudio::resampleAudio() {
                 continue;
             }
 
-            int nb = swr_convert(
+//            int nb = swr_convert(
+            nb = swr_convert(
                     swr_ctx,
                     &buffer,
                     avFrame->nb_samples,
@@ -184,6 +196,7 @@ int MNAudio::resampleAudio() {
                 now_time = clock;
             }
             clock = now_time;
+            *pcmbuf = buffer;
 
             av_packet_free(&avPacket);
             av_free(avPacket);
@@ -204,6 +217,101 @@ int MNAudio::resampleAudio() {
         }
     }
     return data_size;
+}
+//重新整理波形
+int MNAudio::getSoundTouchData() {
+    while(playstatus != NULL && !playstatus->exit){
+        out_buffer = NULL;
+        if(finished){
+            finished = false;
+            data_size = this->resampleAudio(reinterpret_cast<void **>(&out_buffer));
+            if(data_size>0){
+                for (int i = 0; i < data_size / 2 + 1; ++i){
+//                    将 8 位 PCM 数据转换为 16 位采样
+//                    out_buffer[i * 2] 是低字节，out_buffer[i * 2 + 1] 是高字节
+                    sampleBuffer[i] = (out_buffer[i*2]|(out_buffer[i*2+1]<<8));
+                }
+                soundTouch->putSamples(sampleBuffer,nb);
+                //: 因为是 16 位双声道，所以除以 4 得到采样数量
+//                1 个采样点 = 2 个声道
+//                每个声道 = 2 个字节（16 位）
+//                所以 1 个完整采样 = 2 声道 × 2 字节 = 4 字节
+                num = soundTouch->receiveSamples(sampleBuffer,data_size/4);
+                LOGE("------------第一个num %d ",num);
+            }else{
+                soundTouch->flush();
+            }
+        }
+        if(num == 0){
+            finished = true;
+            continue;
+        }else{
+            if(out_buffer == NULL){
+                num = soundTouch->receiveSamples(sampleBuffer,data_size/4);
+                LOGE("------------第二个num %d ",num);
+                if(num == 0){
+                    finished = true;
+                    continue;
+                }
+            }
+            LOGE("---------------- 结束1 -----------------------")
+            return num;
+        }
+    }
+
+    LOGE("---------------- 结束2 -----------------------")
+    return 0;
+}
+
+void MNAudio::release() {
+    if(queue != NULL)
+    {
+        delete(queue);
+        queue = NULL;
+    }
+    if(pcmPlayerObject != NULL)
+    {
+        (*pcmPlayerObject)->Destroy(pcmPlayerObject);
+        pcmPlayerObject = NULL;
+        pcmPlayerPlay = NULL;
+        pcmBufferQueue = NULL;
+    }
+
+    if(outputMixObject != NULL)
+    {
+        (*outputMixObject)->Destroy(outputMixObject);
+        outputMixObject = NULL;
+        outputMixEnvironmentalReverb = NULL;
+    }
+
+    if(engineObject != NULL)
+    {
+        (*engineObject)->Destroy(engineObject);
+        engineObject = NULL;
+        engineEngine = NULL;
+    }
+
+    if(buffer != NULL)
+    {
+        free(buffer);
+        buffer = NULL;
+    }
+
+    if(avCodecContext != NULL)
+    {
+        avcodec_close(avCodecContext);
+        avcodec_free_context(&avCodecContext);
+        avCodecContext = NULL;
+    }
+
+    if(playstatus != NULL)
+    {
+        playstatus = NULL;
+    }
+    if(callJava != NULL)
+    {
+        callJava = NULL;
+    }
 }
 
 int MNAudio::getCurrentSampleRateForOpensles(int sample_rate) {
@@ -318,4 +426,16 @@ void MNAudio::setMute(int mute) {
     }
 }
 
+void MNAudio::setPitch(float pitch) {
+    this->pitch = pitch;
+    if(soundTouch != NULL){
+        soundTouch->setPitch(pitch);
+    }
+}
 
+void MNAudio::setSpeed(float speed) {
+    this->speed = speed;
+    if(soundTouch != NULL){
+        soundTouch->setTempo(speed);
+    }
+}

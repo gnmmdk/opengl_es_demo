@@ -6,6 +6,7 @@ MNCallJava *callJava = NULL;
 
 _JavaVM *javaVM;
 MNPlaystatus *playstatus;
+bool nexit = true;
 
 void close(){
     delete(playstatus);
@@ -83,4 +84,40 @@ JNIEXPORT void JNICALL
 Java_com_opensl_es_demo_service_MNPlayer_n_1volume(JNIEnv *env, jobject thiz, jint percent) {
     if(ffmpeg != NULL){
     }
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_opensl_es_demo_service_MNPlayer_n_1speed(JNIEnv *env, jobject thiz, jfloat speed) {
+    if(ffmpeg != NULL){
+        ffmpeg->setSpeed(speed);
+    }
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_opensl_es_demo_service_MNPlayer_n_1pitch(JNIEnv *env, jobject thiz, jfloat pitch) {
+    if(ffmpeg != NULL){
+//        ffmpeg->setPitch(pitch);
+    }
+}
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_opensl_es_demo_service_MNPlayer_n_1stop(JNIEnv *env, jobject thiz) {
+    if(!nexit){
+        return;
+    }
+    nexit = false;
+    if(ffmpeg != NULL){
+        ffmpeg->release();
+        if(callJava != NULL){
+            delete(callJava);
+            callJava = NULL;
+        }
+        if(playstatus != NULL){
+            delete(playstatus);
+            playstatus = NULL;
+        }
+    }
+    nexit = true;
 }

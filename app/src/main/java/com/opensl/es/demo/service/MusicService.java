@@ -35,6 +35,11 @@ public class MusicService extends Service implements MediaPlayer.OnCompletionLis
     public static final String ACTION_OPT_MUSIC_RIGHT = "ACTION_OPT_MUSIC_RIGHT";
     public static final String ACTION_OPT_MUSIC_CENTER = "ACTION_OPT_MUSIC_CENTER";
     public static final String ACTION_OPT_MUSIC_VOLUME = "ACTION_OPT_MUSIC_VOLUME";
+
+    public static final String ACTION_OPT_MUSIC_SPEED_AN_NO_PITCH = "ACTION_OPT_MUSIC_SPEED_AN_NO_PITCH";
+    public static final String ACTION_OPT_MUSIC_SPEED_NO_AN_PITCH = "ACTION_OPT_MUSIC_SPEED_NO_AN_PITCH";
+    public static final String ACTION_OPT_MUSIC_SPEED_AN_PITCH = "ACTION_OPT_MUSIC_SPEED_AN_PITCH";
+    public static final String ACTION_OPT_MUSIC_SPEED_PITCH_NOMAORL = "ACTION_OPT_MUSIC_SPEED_PITCH_NOMAORL";
     /*状态指令*/
     public static final String ACTION_STATUS_MUSIC_PLAY = "ACTION_STATUS_MUSIC_PLAY";
     public static final String ACTION_STATUS_MUSIC_PAUSE = "ACTION_STATUS_MUSIC_PAUSE";
@@ -127,6 +132,10 @@ public class MusicService extends Service implements MediaPlayer.OnCompletionLis
         intentFilter.addAction(ACTION_OPT_MUSIC_RIGHT);
         intentFilter.addAction(ACTION_OPT_MUSIC_VOLUME);
         intentFilter.addAction(ACTION_OPT_MUSIC_CENTER);
+        intentFilter.addAction(ACTION_OPT_MUSIC_SPEED_AN_NO_PITCH);
+        intentFilter.addAction(ACTION_OPT_MUSIC_SPEED_NO_AN_PITCH);
+        intentFilter.addAction(ACTION_OPT_MUSIC_SPEED_AN_PITCH);
+        intentFilter.addAction(ACTION_OPT_MUSIC_SPEED_PITCH_NOMAORL);
         LocalBroadcastManager.getInstance(this).registerReceiver(mMusicReceiver, intentFilter);
     }
 
@@ -204,7 +213,24 @@ public class MusicService extends Service implements MediaPlayer.OnCompletionLis
 
             else if (action.equals(ACTION_OPT_MUSIC_CENTER)) {
                 mnPlayer.setMute(2);
+            }else if (action.equals(ACTION_OPT_MUSIC_SPEED_AN_NO_PITCH)) {
+                mnPlayer.setSpeed(1.5f);
+                mnPlayer.setPitch(1.0f);
             }
+            else if (action.equals(ACTION_OPT_MUSIC_SPEED_NO_AN_PITCH)) {
+                mnPlayer.setPitch(1.5f);
+                mnPlayer.setSpeed(1.0f);
+            }
+            else if (action.equals(ACTION_OPT_MUSIC_SPEED_AN_PITCH)) {
+                mnPlayer.setSpeed(1.5f);
+                mnPlayer.setPitch(1.5f);
+            }
+            else if (action.equals(ACTION_OPT_MUSIC_SPEED_PITCH_NOMAORL)) {
+//                mnPlayer.setSpeed(1.0f);
+//                mnPlayer.setPitch(1.0f);
+                mnPlayer.stop();
+            }
+
             else if (action.equals(ACTION_OPT_MUSIC_VOLUME)) {
 
             }

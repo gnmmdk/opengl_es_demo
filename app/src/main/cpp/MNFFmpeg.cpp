@@ -5,6 +5,7 @@
 #include "MNFFmpeg.h"
 
 
+
 MNFFmpeg::MNFFmpeg(MNPlaystatus *playstatus, MNCallJava *callJava, const char *url) {
     this->playstatus = playstatus;
     this->callJava = callJava;
@@ -13,6 +14,7 @@ MNFFmpeg::MNFFmpeg(MNPlaystatus *playstatus, MNCallJava *callJava, const char *u
     this->url = new char[strlen(url) + 1];
     strcpy(this->url, url);
     pthread_mutex_init(&seek_mutex,NULL);
+    pthread_mutex_init(&init_mutex,NULL);
 }
 
 void *decodeFFmpeg(void *data){
@@ -27,6 +29,7 @@ void MNFFmpeg::parpared() {
 }
 
 void MNFFmpeg::decodeFFmpegThread() {
+    pthread_mutex_lock(&init_mutex);
     // 1. 初始化FFmpeg库
     av_register_all();          // 注册所有可用的编解码器、复用器等
     avformat_network_init();    // 初始化网络组件（支持网络流）
@@ -106,6 +109,8 @@ void MNFFmpeg::decodeFFmpegThread() {
 
     // 10. 通知Java层准备完成
     callJava->onCallParpared(CHILD_THREAD);
+
+    pthread_mutex_unlock(&init_mutex);
 }
 
 void MNFFmpeg::start() {
@@ -194,6 +199,76 @@ void MNFFmpeg::setMute(jint mute) {
     }
 }
 
+void MNFFmpeg::setSpeed(float speed) {
+    if(audio != NULL){
+        audio->setSpeed(speed);
+    }
+}
+
+void MNFFmpeg::setPitch(float pitch) {
+    if(audio!= nullptr){//推荐用nullptr，类型安全
+        audio->setPitch(pitch);
+    }
+}
+
+MNFFmpeg::~MNFFmpeg(){
+    pthread_mutex_destroy(&seek_mutex);
+    pthread_mutex_destroy(&init_mutex);
+}
+
+void MNFFmpeg::release() {
+
+    if(LOG_DEBUG)
+    {
+        LOGE("开始释放Ffmpe");
+    }
+    playstatus->exit = true;
+    int sleepCount = 0;
+    pthread_mutex_lock(&init_mutex);
+    while(!exit){
+        if(sleepCount>1000){
+            exit = true;
+        }
+        if(LOG_DEBUG)
+        {
+            LOGE("wait ffmpeg  exit %d", sleepCount);
+        }
+        sleepCount++;
+        av_usleep(1000*10);
+    }
+    if(audio != NULL){
+        audio->release();
+        delete(audio);
+        audio = NULL;
+    }
+    if(LOG_DEBUG)
+    {
+        LOGE("释放 封装格式上下文");
+    }
+    if(pFormatCtx != NULL){
+        avformat_close_input(&pFormatCtx);
+        avformat_free_context(pFormatCtx);
+        pFormatCtx = NULL;
+    }
+    if(LOG_DEBUG)
+    {
+        LOGE("释放 callJava");
+    }
+    if(callJava != NULL)
+    {
+        callJava = NULL;
+    }
+    if(LOG_DEBUG)
+    {
+        LOGE("释放 playstatus");
+    }
+    if(playstatus != NULL)
+    {
+        playstatus = NULL;
+    }
+    pthread_mutex_unlock(&init_mutex);
+
+}
 
 
 

@@ -96,8 +96,29 @@ public class MNPlayer {
     private native void n_resume();
     private native void n_mute(int mute);
     private native void n_volume(int percent);
+    private native void n_speed(float speed);
+    private native void n_pitch(float pitch);
 
+    private native void n_stop();
     public void setMute(int mute) {
         n_mute(mute);
+    }
+
+    public void setSpeed(float speed) {
+        n_speed(speed);
+    }
+
+    public void setPitch(float pitch) {
+        n_pitch(pitch);
+    }
+
+
+    public void stop() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                n_stop();
+            }
+        }).start();
     }
 }

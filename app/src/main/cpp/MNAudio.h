@@ -8,6 +8,7 @@
 
 #include "MNCallJava.h"
 #include "MNQueue.h"
+#include "SoundTouch.h"
 
 extern "C"{
 #include <libavcodec/avcodec.h>
@@ -16,7 +17,7 @@ extern "C"{
 #include <SLES/OpenSLES_Android.h>
 #include <libswresample/swresample.h>
 };
-
+using namespace soundtouch;
 class MNAudio {
 public:
     AVCodecParameters *codecpar = NULL;
@@ -58,9 +59,24 @@ public:
     AVRational time_base;
     jmethodID jmid_timeinfo;
     int mute = 2;
+
+
+    //soundtouch
+
+    float speed = 1.0f;
+    SoundTouch *soundTouch = NULL;
+    //新缓冲区 16位
+    SAMPLETYPE *sampleBuffer = NULL;
+    uint8_t *out_buffer = NULL;
+    //波形处理完了没
+    bool finished = true;
+    int nb  = 0;
+    int num = 0;
+
+    float pitch = 1.0f;
 public:
     void play();
-    int resampleAudio();
+    int resampleAudio(void **pcmbuf);
     void initOpenSLES();
     MNAudio(MNPlaystatus *playstatus ,int sample_rate,MNCallJava *callJava);
     int getCurrentSampleRateForOpensles(int sample_rate);
@@ -70,6 +86,10 @@ public:
     void setVolume(int percent);
     void setMute(int mute);
 
+    void setSpeed(float speed);
+    void setPitch(float pitch);
+    void release();
+    int getSoundTouchData();
 };
 
 

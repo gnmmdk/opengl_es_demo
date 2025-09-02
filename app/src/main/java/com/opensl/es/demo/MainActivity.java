@@ -329,17 +329,20 @@ public class MainActivity extends AppCompatActivity implements DiscView.IPlayInf
     }
 
     public void speed(View view) {
+        optMusic(MusicService.ACTION_OPT_MUSIC_SPEED_AN_NO_PITCH);
     }
 
     public void pitch(View view) {
+        optMusic(MusicService.ACTION_OPT_MUSIC_SPEED_NO_AN_PITCH);
     }
 
     public void speedpitch(View view) {
+        optMusic(MusicService.ACTION_OPT_MUSIC_SPEED_AN_PITCH);
     }
 
     public void normalspeedpitch(View view) {
 
-
+        optMusic(MusicService.ACTION_OPT_MUSIC_SPEED_PITCH_NOMAORL);
 
     }
 }

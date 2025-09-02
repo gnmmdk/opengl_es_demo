@@ -11,6 +11,7 @@ extern "C"{
 
 #include <string.h>
 #include <libavformat/avformat.h>
+#include <libavutil/time.h>
 };
 
 class MNFFmpeg {
@@ -23,8 +24,12 @@ public:
     MNPlaystatus *playstatus = NULL;
     int duration = 0;
     pthread_mutex_t  seek_mutex;
+    pthread_mutex_t init_mutex;
+    bool exit = false;
 public:
     MNFFmpeg(MNPlaystatus *playstatus,MNCallJava *callJava,const char *url);
+    ~MNFFmpeg();
+
     void parpared();
     void decodeFFmpegThread();
     void start();
@@ -35,6 +40,10 @@ public:
     void resume();
 
     void setMute(jint i);
+
+    void setSpeed(float speed);
+    void setPitch(float pitch);
+    void release();
 };
 
 
