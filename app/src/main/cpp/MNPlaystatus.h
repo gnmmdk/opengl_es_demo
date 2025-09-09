@@ -11,8 +11,9 @@ class MNPlaystatus {
 public:
     bool exit;
     bool seek = false;
-    bool puase=false;
-    bool play = false;
+    bool pause=false;
+//    bool play = false;
+    bool load = false;
 public:
     MNPlaystatus();
 

@@ -11,6 +11,9 @@ MNCallJava::MNCallJava(_JavaVM *javaVM, JNIEnv *env, jobject obj) {
     jclass jlz = jniEnv->GetObjectClass(jobj);
     jmid_parpared = env->GetMethodID(jlz,"onCallParpared","()V");
     jmid_timeinfo = env->GetMethodID(jlz,"onCallTimeInfo","(II)V");
+
+    jmid_load = env->GetMethodID(jlz,"onCallLoad","(Z)V");
+    jmid_renderyuv = env->GetMethodID(jlz,"onCallRenderYUV","(II[B[B[B)V");
 }
 
 void MNCallJava::onCallParpared(int type) {
@@ -43,4 +46,47 @@ void MNCallJava::onCallTimeInfo(int type, int curr, int total) {
         jniEnv->CallVoidMethod(jobj,jmid_timeinfo,curr,total);
         javaVM->DetachCurrentThread();
     }
+}
+
+void MNCallJava::onCallLoad(int type, bool load) {
+    if(type == MAIN_THREAD){
+        jniEnv->CallVoidMethod(jobj,jmid_load,load);
+    }else{
+        JNIEnv *jniEnv;
+        if(javaVM->AttachCurrentThread(&jniEnv,0)!=JNI_OK){
+            if(LOG_DEBUG){
+                LOGE("call onCallLoad worng");
+            }
+            return;
+        }
+        jniEnv->CallVoidMethod(jobj,jmid_load,load);
+        javaVM->DetachCurrentThread();
+    }
+}
+
+void MNCallJava::onCallRenderYUV(int width, int height, uint8_t *fy, uint8_t *fu, uint8_t *fv) {
+//    if(type == MAIN_THREAD){
+//        jniEnv->CallVoidMethod(jobj,jmid_load,load);
+//    }else{
+        JNIEnv *jniEnv;
+        if(javaVM->AttachCurrentThread(&jniEnv,0)!=JNI_OK){
+            if(LOG_DEBUG){
+                LOGE("call onCallLoad worng");
+            }
+            return;
+        }
+        jbyteArray y = jniEnv->NewByteArray(width*height);
+        jniEnv->SetByteArrayRegion(y, 0,width*height, reinterpret_cast<const jbyte *>(fy));
+        jbyteArray u = jniEnv->NewByteArray(width*height/4);
+        jniEnv->SetByteArrayRegion(u, 0,width*height/4, reinterpret_cast<const jbyte *>(fu));
+        jbyteArray v = jniEnv->NewByteArray(width*height/4);
+        jniEnv->SetByteArrayRegion(v, 0,width*height/4, reinterpret_cast<const jbyte *>(fv));
+
+
+        jniEnv->CallVoidMethod(jobj,jmid_renderyuv,width,height,y,u,v);
+        jniEnv->DeleteLocalRef(y);
+        jniEnv->DeleteLocalRef(u);
+        jniEnv->DeleteLocalRef(v);
+        javaVM->DetachCurrentThread();
+//    }
 }

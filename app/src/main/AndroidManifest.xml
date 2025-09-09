@@ -14,7 +14,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.H264Maniu">
         <activity
-            android:name="com.opensl.es.demo.MainActivity"
+            android:name="com.opensl.es.demo.MainActivity1"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

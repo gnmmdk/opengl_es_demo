@@ -5,6 +5,7 @@ import android.util.Log;
 
 import com.opensl.es.demo.lisnter.IPlayerListener;
 import com.opensl.es.demo.lisnter.MNOnParparedListener;
+import com.opensl.es.demo.opengl.MNGLSurfaceView;
 
 
 public class MNPlayer {
@@ -12,11 +13,13 @@ public class MNPlayer {
     static {
         System.loadLibrary("native-lib");
     }
+    private int duration = 0;
     private String source;//数据源
     public void setSource(String source)
     {
         this.source = source;
     }
+    private MNGLSurfaceView mnSurfaceView;
     public void parpared()
     {
         if(TextUtils.isEmpty(source))
@@ -53,6 +56,10 @@ public class MNPlayer {
 
 
     }
+
+    public int getDuration() {
+        return duration;
+    }
     public void pause() {
         n_pause();
     }
@@ -64,11 +71,15 @@ public class MNPlayer {
     public native void n_parpared(String source);
 
 
+    public void resume() {
+        n_resume();
+    }
     public void onCallTimeInfo(int currentTime, int totalTime)
     {
         if (playerListener == null) {
             return;
         }
+        duration = totalTime;
         playerListener.onCurrentTime(currentTime, totalTime);
 
     }
@@ -120,5 +131,30 @@ public class MNPlayer {
                 n_stop();
             }
         }).start();
+    }
+
+    public void setMNGLSurfaceView(MNGLSurfaceView davidView) {
+        this.mnSurfaceView = davidView;
+        Log.i("David", "setMNGLSurfaceView: --------------设值"+this.hashCode());
+
+    }
+
+    public void onCallLoad(boolean load)
+    {
+
+//        native   网络不行     再       肯定有
+    }
+
+
+
+    public void onCallRenderYUV(int width, int height, byte[] y, byte[] u, byte[] v)
+    {
+//        opengl  的java版本
+        if( this.mnSurfaceView != null)
+        {
+            this.mnSurfaceView.setYUVData(width, height, y, u, v);
+        }
+
+
     }
 }

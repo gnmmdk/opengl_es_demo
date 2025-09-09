@@ -226,9 +226,9 @@ public class MusicService extends Service implements MediaPlayer.OnCompletionLis
                 mnPlayer.setPitch(1.5f);
             }
             else if (action.equals(ACTION_OPT_MUSIC_SPEED_PITCH_NOMAORL)) {
-//                mnPlayer.setSpeed(1.0f);
-//                mnPlayer.setPitch(1.0f);
-                mnPlayer.stop();
+                mnPlayer.setSpeed(1.0f);
+                mnPlayer.setPitch(1.0f);
+//                mnPlayer.stop();
             }
 
             else if (action.equals(ACTION_OPT_MUSIC_VOLUME)) {

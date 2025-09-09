@@ -5,7 +5,6 @@
 #include "MNFFmpeg.h"
 
 
-
 MNFFmpeg::MNFFmpeg(MNPlaystatus *playstatus, MNCallJava *callJava, const char *url) {
     this->playstatus = playstatus;
     this->callJava = callJava;
@@ -26,6 +25,52 @@ void *decodeFFmpeg(void *data){
 
 void MNFFmpeg::parpared() {
     pthread_create(&decodeThread,NULL,decodeFFmpeg,this);
+}
+
+int MNFFmpeg::getCodecContext(AVCodecParameters *codecpar, AVCodecContext **avCodecContext) {
+    // 6. 查找音频解码器
+    AVCodec *dec = avcodec_find_decoder(codecpar->codec_id);
+    if(!dec){
+        if(LOG_DEBUG)
+        {
+            LOGE("can not find decoder");
+        }
+        exit = true;
+        pthread_mutex_unlock(&init_mutex);
+        return -1;
+    }
+    // 7. 分配解码器上下文
+    *avCodecContext = avcodec_alloc_context3(dec);
+    if(!audio->avCodecContext){
+        if(LOG_DEBUG)
+        {
+            LOGE("------------------can not alloc new decodecctx");
+        }
+        exit = true;
+        pthread_mutex_unlock(&init_mutex);
+        return -1;
+    }
+    // 8. 将流的编解码参数复制到解码器上下文
+    if(avcodec_parameters_to_context(*avCodecContext,codecpar)<0){
+        if(LOG_DEBUG)
+        {
+            LOGE("can not fill decodecctx");
+        }
+        exit = true;
+        pthread_mutex_unlock(&init_mutex);
+        return -1;
+    }
+    // 9. 打开解码器
+    if(avcodec_open2(*avCodecContext,dec,0) != 0){
+        if(LOG_DEBUG)
+        {
+            LOGE("cant not open audio strames");
+        }
+        exit = true;
+        pthread_mutex_unlock(&init_mutex);
+        return -1;
+    }
+    return 0;
 }
 
 void MNFFmpeg::decodeFFmpegThread() {
@@ -70,41 +115,27 @@ void MNFFmpeg::decodeFFmpegThread() {
                 audio->duration = pFormatCtx->duration / AV_TIME_BASE;    // 音频时长（秒）
                 duration = audio->duration;                               // 保存总时长
             }
+        }else if(pFormatCtx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO){
+            if(video == NULL){
+                video = new MNVideo(playstatus,callJava);
+                video->streamIndex = i;
+                video->codecpar = pFormatCtx->streams[i]->codecpar;
+                video->time_base = pFormatCtx->streams[i]->time_base;
+                int num = pFormatCtx->streams[i]->avg_frame_rate.num;
+                int den = pFormatCtx->streams[i]->avg_frame_rate.den;
+                if(num != 0 && den != 0){
+                    int fps = num / den;
+                    video->defaultDelayTime = 1.0 / fps;
+                }
+            }
         }
     }
 
-    // 6. 查找音频解码器
-    AVCodec *dec = avcodec_find_decoder(audio->codecpar->codec_id);
-    if(!dec) {
-        if(LOG_DEBUG) {
-            LOGE("can not find decoder");
-        }
-        return;
+    if(audio != NULL){
+        getCodecContext(audio->codecpar,&audio->avCodecContext);
     }
-
-    // 7. 分配解码器上下文
-    audio->avCodecContext = avcodec_alloc_context3(dec);
-    if(!audio->avCodecContext) {
-        if(LOG_DEBUG) {
-            LOGE("can not alloc new decodec context");
-        }
-        return;
-    }
-
-    // 8. 将流的编解码参数复制到解码器上下文
-    if(avcodec_parameters_to_context(audio->avCodecContext, audio->codecpar) < 0) {
-        if(LOG_DEBUG) {
-            LOGE("can not fill decodecctx");
-        }
-        return;
-    }
-
-    // 9. 打开解码器
-    if(avcodec_open2(audio->avCodecContext, dec, 0) != 0) {
-        if(LOG_DEBUG) {
-            LOGE("cant not open audio strames");
-        }
-        return;
+    if(video != NULL){
+        getCodecContext(video->codecpar,&video->avCodecContext);
     }
 
     // 10. 通知Java层准备完成
@@ -122,6 +153,8 @@ void MNFFmpeg::start() {
         }
     }
     audio->play();
+    video->play();
+    video->audio = audio;
     int count = 0;
     while(playstatus != NULL && !playstatus->exit){
         if(playstatus->seek){
@@ -134,7 +167,12 @@ void MNFFmpeg::start() {
         AVPacket *avPacket = av_packet_alloc();
         if(av_read_frame(pFormatCtx,avPacket) == 0){
             if(avPacket->stream_index == audio->streamIndex){
+                //解码操作
+                count++;
                 audio->queue->putAvpacket(avPacket);
+            }else if(avPacket->stream_index == video->streamIndex){
+                LOGE("解码视频第 %d 帧", count);
+                video->queue->putAvpacket(avPacket);
             }else{
                 av_packet_free(&avPacket);
                 av_free(avPacket);
@@ -172,16 +210,24 @@ void MNFFmpeg::seek(jint secds) {
 
     if(secds >= 0 && secds <=duration){
         pthread_mutex_lock(&seek_mutex);
+        playstatus->seek = true;
+
+        int64_t rel = secds * AV_TIME_BASE;
+        avformat_seek_file(pFormatCtx,-1,INT64_MIN,rel,INT64_MAX,0);
         if(audio != NULL){
-            playstatus->seek = true;
             audio->queue->clearAvpacket();
             audio->clock = 0;
             audio->last_time = 0;
-
-            int64_t rel = secds * AV_TIME_BASE;
-            avformat_seek_file(pFormatCtx,-1,INT64_MIN,rel,INT64_MAX,0);
-            playstatus->seek = false;
+            avcodec_flush_buffers(audio->avCodecContext);
         }
+        if(video != NULL){
+            video->queue->clearAvpacket();
+            pthread_mutex_lock(&video->codecMutex);
+            avcodec_flush_buffers(video->avCodecContext);
+            pthread_mutex_unlock(&video->codecMutex);
+        }
+
+        playstatus->seek = false;
         pthread_mutex_unlock(&seek_mutex);
     }
 }
@@ -192,7 +238,7 @@ void MNFFmpeg::resume() {
     }
 }
 
-void MNFFmpeg::setMute(jint mute) {
+void MNFFmpeg::setMute(int mute) {
 
     if(audio!=NULL){
         audio->setMute(mute);

@@ -7,6 +7,8 @@
 
 
 #include "MNAudio.h"
+#include "MNVideo.h"
+
 extern "C"{
 
 #include <string.h>
@@ -20,6 +22,7 @@ public:
     pthread_t decodeThread;
     AVFormatContext *pFormatCtx = NULL;
     MNAudio *audio = NULL;
+    MNVideo *video = NULL;
     MNCallJava *callJava = NULL;
     MNPlaystatus *playstatus = NULL;
     int duration = 0;
@@ -39,11 +42,13 @@ public:
 
     void resume();
 
-    void setMute(jint i);
+    void setMute(int mute);
 
     void setSpeed(float speed);
     void setPitch(float pitch);
     void release();
+
+    int getCodecContext(AVCodecParameters *codecpar, AVCodecContext **avCodecContext);
 };
 
 
